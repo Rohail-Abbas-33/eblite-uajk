@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Splash } from '@/components/Splash';
+import { WelcomeGateway } from '@/components/WelcomeGateway';
 import { EntryScreen } from '@/components/EntryScreen';
 import { CnicGate } from '@/components/CnicGate';
 import { HeaderCard, useDarkMode } from '@/components/HeaderCard';
@@ -15,11 +16,20 @@ import { ProfileDrawer } from '@/components/ProfileDrawer';
 import { useNotifications, requestNotificationPermission, showNativeAlert, type NotificationRow } from '@/lib/notifications';
 import { ROLE_LABELS } from '@/lib/types';
 
+function isStandaloneMode() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
 function Shell() {
   const { loading, profile, refreshProfile, signOut } = useAuth();
   const { dark, toggle } = useDarkMode();
   const [tab, setTab] = useState<Tab>('home');
   const [cnicVerified, setCnicVerified] = useState(false);
+  const [showGateway, setShowGateway] = useState(() => !isStandaloneMode());
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [spotlight, setSpotlight] = useState<NotificationRow | null>(null);
@@ -41,7 +51,12 @@ function Shell() {
 
   if (loading) return null;
 
-  if (!profile) return <EntryScreen onSignedIn={() => setCnicVerified(false)} />;
+  if (!profile) {
+    if (showGateway) {
+      return <WelcomeGateway onContinueToWeb={() => setShowGateway(false)} />;
+    }
+    return <EntryScreen onSignedIn={() => setCnicVerified(false)} />;
+  }
 
   const needsCnicGate =
     !cnicVerified &&
