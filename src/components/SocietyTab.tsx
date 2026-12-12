@@ -18,6 +18,8 @@ import { formatPKR } from '@/lib/format';
 import { Field, TextField, PrimaryButton, ErrorBanner, OkBanner } from './ui';
 import { LeadershipSection } from './LeadershipSection';
 
+type StudentDirectoryItem = Omit<PublicProfile, 'email'>;
+
 export function SocietyTab({ profile }: { profile: Profile }) {
   const isStudent = profile.role === 'student';
   return (
@@ -59,8 +61,8 @@ function BudgetVault({ profile }: { profile: Profile }) {
       .from('budget_transactions')
       .select('*')
       .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
+      .then(({ data, error: fetchErr }) => {
+        if (fetchErr) setError(fetchErr.message);
         if (data) setTxns(data);
       });
   }, []);
@@ -83,9 +85,9 @@ function BudgetVault({ profile }: { profile: Profile }) {
   });
 
   async function remove(id: string) {
-    const { error } = await supabase.from('budget_transactions').delete().eq('id', id);
-    if (error) {
-      setError(error.message);
+    const { error: delErr } = await supabase.from('budget_transactions').delete().eq('id', id);
+    if (delErr) {
+      setError(delErr.message);
       return;
     }
     setTxns((prev) => prev.filter((t) => t.id !== id));
@@ -197,7 +199,9 @@ function BudgetVault({ profile }: { profile: Profile }) {
         )}
       </div>
 
-      {showAdd && isLeader && <AddTxnForm onDone={() => setShowAdd(false)} setError={setError} setTxns={setTxns} />}
+      {showAdd && isLeader && (
+        <AddTxnForm onDone={() => setShowAdd(false)} setError={setError} setTxns={setTxns} />
+      )}
 
       <ErrorBanner message={error} />
 
@@ -233,7 +237,10 @@ function BudgetVault({ profile }: { profile: Profile }) {
       {filteredTxns.length > 0 && (
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
           {filteredTxns.map((t, i) => (
-            <div key={t.id} className={`flex items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-slate-100' : ''}`}>
+            <div
+              key={t.id}
+              className={`flex items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-slate-100' : ''}`}
+            >
               <div className="min-w-0 pr-2">
                 <p className="truncate text-[13px] font-bold text-navy-900">{t.title}</p>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -244,8 +251,13 @@ function BudgetVault({ profile }: { profile: Profile }) {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2.5">
-                <span className={`font-mono-cnic text-[13px] font-bold ${t.kind === 'income' ? 'text-emerald-600' : 'text-red-500'}`}>
-                  {t.kind === 'income' ? '+' : '−'}{formatPKR(Number(t.amount_pkr))}
+                <span
+                  className={`font-mono-cnic text-[13px] font-bold ${
+                    t.kind === 'income' ? 'text-emerald-600' : 'text-red-500'
+                  }`}
+                >
+                  {t.kind === 'income' ? '+' : '-'}
+                  {formatPKR(Number(t.amount_pkr))}
                 </span>
                 {profile.role === 'president' && (
                   <button
@@ -253,7 +265,7 @@ function BudgetVault({ profile }: { profile: Profile }) {
                     onClick={() => remove(t.id)}
                     className="rounded-lg bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-500 hover:bg-red-100"
                   >
-                    ✕
+                    x
                   </button>
                 )}
               </div>
@@ -286,7 +298,7 @@ function AddTxnForm({
     setBusy(true);
     setError(null);
     const { data: userData } = await supabase.auth.getUser();
-    const { data, error } = await supabase
+    const { data, error: insErr } = await supabase
       .from('budget_transactions')
       .insert({
         kind,
@@ -298,8 +310,8 @@ function AddTxnForm({
       .select()
       .maybeSingle();
     setBusy(false);
-    if (error || !data) {
-      setError(error?.message ?? 'Could not save the transaction.');
+    if (insErr || !data) {
+      setError(insErr?.message ?? 'Could not save the transaction.');
       return;
     }
     setTxns((prev) => [data, ...prev]);
@@ -328,7 +340,13 @@ function AddTxnForm({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount (PKR)" mono>
-            <TextField type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="5000" className="font-mono-cnic" />
+            <TextField
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="5000"
+              className="font-mono-cnic"
+            />
           </Field>
           <Field label="Category">
             <TextField value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Select or type" />
@@ -351,7 +369,7 @@ function AddTxnForm({
           ))}
         </div>
         <PrimaryButton onClick={submit} disabled={busy || !title || !amount || Number(amount) <= 0}>
-          {busy ? 'Saving…' : 'Save Transaction'}
+          {busy ? 'Saving...' : 'Save Transaction'}
         </PrimaryButton>
       </div>
     </div>
@@ -360,69 +378,192 @@ function AddTxnForm({
 
 function LeaderAssign({ profile }: { profile: Profile }) {
   const [open, setOpen] = useState(false);
-  const [members, setMembers] = useState<PublicProfile[]>([]);
-  const [cnic, setCnic] = useState('');
+  const [members, setMembers] = useState<StudentDirectoryItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [presidentCnic, setPresidentCnic] = useState('');
+  const [vpCnic, setVpCnic] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const isPresident = profile.role === 'president';
 
   useEffect(() => {
     if (!isPresident || !open) return;
-    supabase.from('public_profiles').select('*').eq('role', 'student').then(({ data }) => {
-      if (data) setMembers(data);
-    });
+
+    // Select only non-private student fields (no email, no phone)
+    supabase
+      .from('public_profiles')
+      .select('id, full_name, role, department, roll_number, session, avatar_url')
+      .eq('role', 'student')
+      .order('full_name', { ascending: true })
+      .then(({ data, error: loadErr }) => {
+        if (loadErr) {
+          setError(loadErr.message);
+          return;
+        }
+        if (data) setMembers(data as StudentDirectoryItem[]);
+      });
   }, [isPresident, open]);
 
-  async function promote(userId: string) {
+  async function promote(student: StudentDirectoryItem) {
     setError(null);
     setOk(null);
-    const { error } = await supabase.rpc('assign_vice_president', { p_user_id: userId, p_cnic: cnic });
-    if (error) {
-      setError(error.message);
+
+    const cleanPres = presidentCnic.replace(/[^0-9]/g, '');
+    const cleanVp = vpCnic.replace(/[^0-9]/g, '');
+
+    if (cleanPres.length !== 13) {
+      setError('Please enter your valid 13-digit President CNIC.');
       return;
     }
-    setOk('Vice President assigned successfully.');
-    setMembers((prev) => prev.filter((m) => m.id !== userId));
+    if (cleanVp.length !== 13) {
+      setError(`Please enter ${student.full_name}'s 13-digit CNIC (mandatory for Vice President).`);
+      return;
+    }
+    if (cleanPres === cleanVp) {
+      setError('Vice President CNIC cannot be the same as President CNIC.');
+      return;
+    }
+
+    setBusyId(student.id);
+
+    const { error: rpcErr } = await supabase.rpc('assign_vice_president', {
+      p_user_id: student.id,
+      p_cnic: presidentCnic.trim(),
+    });
+
+    if (rpcErr) {
+      setBusyId(null);
+      setError(rpcErr.message);
+      return;
+    }
+
+    // Store mandatory VP CNIC on the promoted profile
+    await supabase
+      .from('profiles')
+      .update({ role: 'vice_president', cnic: cleanVp })
+      .eq('id', student.id);
+
+    setBusyId(null);
+    setOk(`${student.full_name} assigned as Vice President with CNIC verified.`);
+    setMembers((prev) => prev.filter((m) => m.id !== student.id));
+    setSelectedId(null);
+    setVpCnic('');
   }
 
   if (!isPresident) return null;
 
+  const filteredMembers = members.filter((m) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (m.full_name ?? '').toLowerCase().includes(q) ||
+      (m.roll_number ?? '').toLowerCase().includes(q) ||
+      (m.department ?? '').toLowerCase().includes(q) ||
+      (m.session ?? '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm">
-      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between">
         <span className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric-400/15 text-electric-500">
             <UserCheck size={17} />
           </span>
-          <span className="font-display text-[14px] font-extrabold text-navy-900">Assign Vice President</span>
+          <span className="font-display text-[14px] font-extrabold text-navy-900">
+            Assign Vice President ({members.length})
+          </span>
         </span>
         {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
       </button>
+
       {open && (
         <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
           <ErrorBanner message={error} />
           <OkBanner message={ok} />
-          <Field label="Confirm your CNIC to authorize" mono>
-            <TextField value={cnic} onChange={(e) => setCnic(e.target.value)} placeholder="XXXXX-XXXXXXX-X" className="font-mono-cnic" />
+
+          <Field label="1. Confirm your President CNIC" mono>
+            <TextField
+              value={presidentCnic}
+              onChange={(e) => setPresidentCnic(e.target.value)}
+              placeholder="XXXXX-XXXXXXX-X"
+              className="font-mono-cnic"
+            />
           </Field>
-          {members.length === 0 ? (
+
+          {members.length > 0 && (
+            <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
+              <Search size={14} className="text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search student by name, roll no, or dept..."
+                className="w-full bg-transparent text-[12px] font-medium text-navy-900 outline-none placeholder:text-slate-400"
+              />
+            </div>
+          )}
+
+          {filteredMembers.length === 0 ? (
             <p className="text-[12px] text-slate-500">No eligible students found.</p>
           ) : (
-            members.map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold text-navy-900">{m.full_name}</p>
-                  <p className="text-[10px] text-slate-500">{m.roll_number ?? m.email} · {m.department === 'ee' ? 'Electrical Engineering' : 'Biomedical Engineering Technology'}</p>
+            filteredMembers.map((m) => {
+              const isSelected = selectedId === m.id;
+              return (
+                <div key={m.id} className="rounded-xl bg-slate-50 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold text-navy-900">{m.full_name}</p>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {m.roll_number ?? 'Roll # N/A'}
+                        {m.session ? ` · ${m.session}` : ''} ·{' '}
+                        {m.department === 'ee' ? 'Electrical Engineering' : 'Biomedical Engineering Technology'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(isSelected ? null : m.id);
+                        setVpCnic('');
+                        setError(null);
+                      }}
+                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-bold transition active:scale-[0.98] ${
+                        isSelected ? 'bg-slate-200 text-slate-700' : 'bg-royal-700 text-white'
+                      }`}
+                    >
+                      {isSelected ? 'Cancel' : 'Select'}
+                    </button>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3">
+                      <Field label={`2. Enter ${m.full_name}'s 13-digit CNIC (Required)`} mono>
+                        <TextField
+                          value={vpCnic}
+                          onChange={(e) => setVpCnic(e.target.value)}
+                          placeholder="XXXXX-XXXXXXX-X"
+                          className="font-mono-cnic bg-white"
+                        />
+                      </Field>
+                      <button
+                        type="button"
+                        onClick={() => promote(m)}
+                        disabled={
+                          busyId === m.id ||
+                          presidentCnic.replace(/[^0-9]/g, '').length !== 13 ||
+                          vpCnic.replace(/[^0-9]/g, '').length !== 13
+                        }
+                        className="w-full rounded-xl bg-royal-700 py-2 text-[12px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
+                      >
+                        {busyId === m.id ? 'Assigning...' : `Assign ${m.full_name} as VP`}
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  onClick={() => promote(m.id)}
-                  disabled={!cnic}
-                  className="shrink-0 rounded-lg bg-royal-700 px-3 py-1.5 text-[11px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
-                >
-                  Assign
-                </button>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -441,12 +582,12 @@ function RemarksComposer() {
     setError(null);
     setOk(null);
     const { data: userData } = await supabase.auth.getUser();
-    const { error } = await supabase
+    const { error: insErr } = await supabase
       .from('supervisor_remarks')
       .insert({ body: body.trim(), author_id: userData.user?.id });
     setBusy(false);
-    if (error) {
-      setError(error.message);
+    if (insErr) {
+      setError(insErr.message);
       return;
     }
     setBody('');
@@ -465,11 +606,11 @@ function RemarksComposer() {
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
-          placeholder="Official guidance or appreciation for the members…"
+          placeholder="Official guidance or appreciation for the members..."
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] outline-none transition focus:border-royal-600 focus:bg-white"
         />
         <PrimaryButton onClick={post} disabled={busy || !body.trim()}>
-          {busy ? 'Posting…' : 'Post Remark'}
+          {busy ? 'Posting...' : 'Post Remark'}
         </PrimaryButton>
       </div>
     </div>
@@ -497,7 +638,7 @@ function RemarksList() {
         <div key={r.id} className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
           <p className="text-[13px] leading-relaxed text-slate-700">{r.body}</p>
           <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-indigo-500">
-            — {r.author?.full_name ?? 'Faculty Supervisor'}
+            - {r.author?.full_name ?? 'Faculty Supervisor'}
           </p>
         </div>
       ))}

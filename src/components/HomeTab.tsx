@@ -40,7 +40,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Interactive UI states
   const [flippedCard, setFlippedCard] = useState(false);
   const [selectedVote, setSelectedVote] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -72,54 +71,89 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
 
   useEffect(() => {
     if (!flagship) return;
-    supabase
-      .from('event_registrations')
-      .select('*')
-      .eq('event_id', flagship.id)
-      .then(({ data }) => {
-        if (!data) return;
-        setTotalReg(data.length);
-        setRegistration(data.find((r) => r.user_id === profile.id) ?? null);
 
-        const ee = data.filter((r: Record<string, unknown>) =>
-          String(r.department ?? '').toLowerCase().includes('electr') ||
-          String(r.department ?? '').toLowerCase() === 'ee'
-        ).length;
-        const bmet = data.filter((r: Record<string, unknown>) =>
-          String(r.department ?? '').toLowerCase().includes('biomed') ||
-          String(r.department ?? '').toLowerCase() === 'bmet'
-        ).length;
+    async function fetchLiveCount() {
+      const { data, count } = await supabase
+        .from('event_registrations')
+        .select('id, event_id, user_id, department', { count: 'exact' })
+        .eq('event_id', flagship!.id);
 
-        if (ee + bmet > 0) {
-          setEeCount(ee);
-          setBmetCount(bmet);
-        } else {
-          const half = Math.ceil(data.length / 2);
-          setEeCount(half);
-          setBmetCount(Math.max(0, data.length - half));
+      const rows = data ?? [];
+      const exactTotal = typeof count === 'number' ? Math.max(count, rows.length) : rows.length;
+
+      setTotalReg(exactTotal);
+      setRegistration((rows.find((r) => r.user_id === profile.id) as EventRegistration | undefined) ?? null);
+
+      const ee = rows.filter((r: Record<string, unknown>) => {
+        const d = String(r.department ?? '').toLowerCase();
+        return d.includes('electr') || d === 'ee';
+      }).length;
+
+      const bmet = rows.filter((r: Record<string, unknown>) => {
+        const d = String(r.department ?? '').toLowerCase();
+        return d.includes('biomed') || d === 'bmet';
+      }).length;
+
+      if (ee + bmet > 0) {
+        setEeCount(ee);
+        setBmetCount(bmet);
+      } else {
+        const half = Math.ceil(exactTotal / 2);
+        setEeCount(half);
+        setBmetCount(Math.max(0, exactTotal - half));
+      }
+    }
+
+    fetchLiveCount();
+    const interval = window.setInterval(fetchLiveCount, 5000);
+
+    const channel = supabase
+      .channel(`live-reg-${flagship.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'event_registrations',
+          filter: `event_id=eq.${flagship.id}`,
+        },
+        () => {
+          fetchLiveCount();
         }
-      });
+      )
+      .subscribe();
+
+    return () => {
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
   }, [flagship, profile.id]);
 
   async function register() {
-    if (!flagship) return;
+    if (!flagship || busy) return;
     setBusy(true);
     setError(null);
-    const { data, error } = await supabase
+
+    const userDept = String((profile as unknown as { department?: string }).department ?? 'ee');
+    const { data, error: regErr } = await supabase
       .from('event_registrations')
-      .insert({ event_id: flagship.id })
+      .insert({
+        event_id: flagship.id,
+        user_id: profile.id,
+        department: userDept,
+      })
       .select()
       .maybeSingle();
+
     setBusy(false);
-    if (error) {
-      setError(error.message);
+    if (regErr) {
+      setError(regErr.message);
       return;
     }
+
     setRegistration(data);
     setTotalReg((n) => n + 1);
-
-    const dept = String((profile as unknown as { department?: string }).department ?? '').toLowerCase();
-    if (dept.includes('biomed') || dept === 'bmet') {
+    if (userDept.toLowerCase().includes('biomed') || userDept.toLowerCase() === 'bmet') {
       setBmetCount((n) => n + 1);
     } else {
       setEeCount((n) => n + 1);
@@ -167,7 +201,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
     <div className="space-y-4 px-4 pb-4">
       {error && <ErrorBanner message={error} />}
 
-      {/* Flagship live event card (Clickable -> opens Events tab) */}
       <div
         onClick={() => onOpenEvents?.(flagship.id)}
         role="button"
@@ -259,7 +292,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       </div>
 
-      {/* Interactive Flip-able Digital Student ID + QR Entry Pass */}
       {registration && (
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
@@ -305,7 +337,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       )}
 
-      {/* EE vs BMET Department Battle Bar */}
       <div className="rounded-3xl bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -334,7 +365,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       </div>
 
-      {/* Upcoming events preview (See all + Cards clickable) */}
       <div>
         <div className="mb-2.5 flex items-center justify-between px-1">
           <h4 className="font-display text-[15px] font-extrabold text-navy-900">Coming Up</h4>
@@ -373,7 +403,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       </div>
 
-      {/* Interactive Society Quick Poll */}
       <div className="rounded-3xl bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -421,7 +450,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       </div>
 
-      {/* Quick stats */}
       <div className="grid grid-cols-3 gap-2.5">
         <StatChip icon={<Users size={14} />} label="Members" value="120+" />
         <StatChip icon={<CalendarDays size={14} />} label="Events" value={String(pending.length + 1)} />
