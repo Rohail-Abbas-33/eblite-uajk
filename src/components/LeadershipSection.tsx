@@ -22,7 +22,6 @@ type RegisteredUser = {
   roll_number: string;
   session: string;
   role: string;
-  cnic?: string;
 };
 
 export function LeadershipSection({ profile }: { profile: Profile }) {
@@ -40,8 +39,14 @@ export function LeadershipSection({ profile }: { profile: Profile }) {
   const isVicePresident = profile.role === 'vice_president';
   const isLeader = profile.role === 'president' || profile.role === 'vice_president';
 
-  const currentUserRecord = registeredUsers.find((u) => u.id === profile.id);
-  const needsVpCnic = isVicePresident && !(currentUserRecord?.cnic || '').trim();
+  // CNIC is deliberately excluded from public_profiles. The authenticated
+  // profile exposes only cnic_token, which is present after verification.
+  const [vpCnicVerified, setVpCnicVerified] = useState(Boolean(profile.cnic_token));
+  const needsVpCnic = isVicePresident && !vpCnicVerified;
+
+  useEffect(() => {
+    setVpCnicVerified(Boolean(profile.cnic_token));
+  }, [profile.cnic_token]);
 
   useEffect(() => {
     loadAll();
@@ -65,7 +70,7 @@ export function LeadershipSection({ profile }: { profile: Profile }) {
   async function loadRegisteredUsers() {
     const { data, error } = await supabase
       .from('public_profiles')
-      .select('id, full_name, department, roll_number, session, role, cnic')
+      .select('id, full_name, department, roll_number, session, role')
       .order('full_name', { ascending: true });
     if (error) {
       setError(error.message);
@@ -119,6 +124,7 @@ export function LeadershipSection({ profile }: { profile: Profile }) {
     }
 
     setVpCnic('');
+    setVpCnicVerified(true);
     setStatusOk('Vice President CNIC verified and saved.');
     await loadRegisteredUsers();
   }
@@ -238,6 +244,7 @@ export function LeadershipSection({ profile }: { profile: Profile }) {
         <LeaderEditSheet
           member={editing}
           onClose={() => setEditing(null)}
+          uploaderId={profile.id}
           onSaved={loadAll}
         />
 
@@ -339,10 +346,12 @@ function UnassignSheet({
 
 function LeaderEditSheet({
   member,
+  uploaderId,
   onClose,
   onSaved,
 }: {
   member: LeaderMember | null;
+  uploaderId: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -366,8 +375,9 @@ function LeaderEditSheet({
   async function uploadPhoto(file: File) {
     if (!member) return;
     setError(null);
-    const path = `avatars/leaders/${member.id}-${Date.now()}`;
-    const { error: upError } = await supabase.storage.from('media').upload(path, file, { upsert: true });
+    // Storage policy permits a member to upload only inside avatars/{auth.uid}/.
+    const path = `avatars/${uploaderId}/leaders/${member.id}-${Date.now()}`;
+    const { error: upError } = await supabase.storage.from('media').upload(path, file, { upsert: false });
     if (upError) {
       setError(upError.message);
       return;
@@ -407,4 +417,63 @@ function LeaderEditSheet({
             {photoUrl ? (
               <img src={photoUrl} alt="Preview" className="h-20 w-20 rounded-2xl object-cover shadow-lg" />
             ) : (
-              <span className="flex h-20 w-20 items-center justify-
+              <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-[10px] font-bold uppercase text-slate-400">
+                No Photo
+              </span>
+            )}
+            <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-royal-700/10 px-3 py-2 text-[12px] font-bold text-royal-700">
+              <Camera size={14} /> Upload Photo
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadPhoto(file);
+                  event.currentTarget.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          <ErrorBanner message={error} />
+          <OkBanner message={ok} />
+
+          <Field label="Full Name">
+            <TextField
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              placeholder="Enter full name"
+            />
+          </Field>
+          <Field label="Role / Designation">
+            <TextField
+              value={roleTitle}
+              onChange={(event) => setRoleTitle(event.target.value)}
+              placeholder="e.g. President, Finance Secretary"
+            />
+          </Field>
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-[13px] font-bold text-slate-600 transition active:scale-[0.98] disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={busy || !roleTitle.trim()}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-royal-700 py-2.5 text-[13px] font-bold text-white transition active:scale-[0.98] disabled:opacity-50"
+            >
+              <Pencil size={14} /> {busy ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
