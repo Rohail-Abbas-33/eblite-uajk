@@ -307,13 +307,18 @@ function SignUp({ onBack, onDone, setError, error }: FormProps) {
     }, 10000);
 
     try {
-      const cleanEmail = email.trim();
+      const cleanEmail = email.trim().toLowerCase();
       const { data, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
       });
 
       if (authError) {
+        const msg = authError.message.toLowerCase();
+        if (msg.includes('already registered') || msg.includes('already exists')) {
+          setError('This email is already registered. Use Sign In or enter a new email address.');
+          return;
+        }
         setError(friendlyAuthError(authError.message));
         return;
       }
@@ -350,6 +355,9 @@ function SignUp({ onBack, onDone, setError, error }: FormProps) {
     }
   }
 
+  const rollPlaceholder =
+    department === 'bmet' ? 'e.g. 24-BMET-015' : 'e.g. 24-EE-021';
+
   return (
     <form
       onSubmit={(e) => {
@@ -371,7 +379,7 @@ function SignUp({ onBack, onDone, setError, error }: FormProps) {
             <TextField
               value={rollNumber}
               onChange={(e) => setRollNumber(e.target.value.trim())}
-              placeholder="e.g. 24-EE-021"
+              placeholder={rollPlaceholder}
             />
           </Field>
           <Field label="Session">
