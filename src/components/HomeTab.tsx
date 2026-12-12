@@ -50,8 +50,12 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
     if (typeof window === 'undefined') {
       return { embedded: 34, biomed: 29, ai: 21 };
     }
-    const saved = localStorage.getItem('eblite_poll_totals');
-    return saved ? JSON.parse(saved) : { embedded: 34, biomed: 29, ai: 21 };
+    try {
+      const saved = localStorage.getItem('eblite_poll_totals');
+      return saved ? JSON.parse(saved) : { embedded: 34, biomed: 29, ai: 21 };
+    } catch {
+      return { embedded: 34, biomed: 29, ai: 21 };
+    }
   });
 
   useEffect(() => {
@@ -77,13 +81,15 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         setTotalReg(data.length);
         setRegistration(data.find((r) => r.user_id === profile.id) ?? null);
 
-        // Department split estimate / live count if department column exists
         const ee = data.filter((r: Record<string, unknown>) =>
-          String(r.department ?? '').toLowerCase().includes('electr')
+          String(r.department ?? '').toLowerCase().includes('electr') ||
+          String(r.department ?? '').toLowerCase() === 'ee'
         ).length;
         const bmet = data.filter((r: Record<string, unknown>) =>
-          String(r.department ?? '').toLowerCase().includes('biomed')
+          String(r.department ?? '').toLowerCase().includes('biomed') ||
+          String(r.department ?? '').toLowerCase() === 'bmet'
         ).length;
+
         if (ee + bmet > 0) {
           setEeCount(ee);
           setBmetCount(bmet);
@@ -111,7 +117,9 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
     }
     setRegistration(data);
     setTotalReg((n) => n + 1);
-    if ((profile.department ?? '').toLowerCase().includes('biomed')) {
+
+    const dept = String((profile as unknown as { department?: string }).department ?? '').toLowerCase();
+    if (dept.includes('biomed') || dept === 'bmet') {
       setBmetCount((n) => n + 1);
     } else {
       setEeCount((n) => n + 1);
@@ -134,6 +142,18 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
   const totalBattle = eeCount + bmetCount || 1;
   const eePercent = Math.round((eeCount / totalBattle) * 100);
   const bmetPercent = 100 - eePercent;
+
+  const pAny = profile as unknown as {
+    full_name?: string;
+    department?: string;
+    roll_number?: string | null;
+    roll_no?: string | null;
+  };
+  const memberDeptLabel =
+    String(pAny.department ?? '').toLowerCase() === 'bmet'
+      ? 'Biomedical Eng. Tech'
+      : 'Electrical Engineering';
+  const memberRollLabel = pAny.roll_number ?? pAny.roll_no ?? 'UAJK Student';
 
   if (!flagship) {
     return (
@@ -170,7 +190,10 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
             <h3 className="font-display text-xl font-extrabold leading-tight text-white">
               {flagship.title}
             </h3>
-            <ChevronRight size={18} className="mt-1 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight
+              size={18}
+              className="mt-1 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5"
+            />
           </div>
 
           <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-slate-300">
@@ -191,7 +214,9 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
                 </span>
               )}
               <div className="min-w-0">
-                <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-gold-400">Mehman-e-Khasoosi</p>
+                <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-gold-400">
+                  Mehman-e-Khasoosi
+                </p>
                 <p className="truncate text-[13px] font-extrabold text-white">{flagship.chief_guest_name}</p>
                 {flagship.chief_guest_title && (
                   <p className="truncate text-[10px] text-slate-300">{flagship.chief_guest_title}</p>
@@ -217,7 +242,6 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
             </div>
           </div>
 
-          {/* Stop card click propagation when clicking Register button */}
           <div
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
@@ -264,9 +288,9 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
                 </span>
                 <Sparkles size={16} className="text-gold-400" />
               </div>
-              <h4 className="font-display mt-4 text-lg font-extrabold">{profile.full_name}</h4>
+              <h4 className="font-display mt-4 text-lg font-extrabold">{pAny.full_name ?? 'Society Member'}</h4>
               <p className="text-xs text-slate-300">
-                {profile.department ?? 'EE / BMET'} · {profile.roll_no ?? 'UAJK Student'}
+                {memberDeptLabel} · {memberRollLabel}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <span className="rounded-xl bg-emerald-400/20 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
