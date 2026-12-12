@@ -14,7 +14,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Profile, SocietyEvent, EventRegistration } from '@/lib/types';
+import type { Profile, SocietyEvent } from '@/lib/types';
 import { Countdown } from './Countdown';
 import { QRPassCard } from './QRPassCard';
 import { PrimaryButton, ErrorBanner } from './ui';
@@ -33,7 +33,7 @@ const POLL_OPTIONS = [
 export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
   const [flagship, setFlagship] = useState<SocietyEvent | null>(null);
   const [pending, setPending] = useState<SocietyEvent[]>([]);
-  const [registration, setRegistration] = useState<EventRegistration | null>(null);
+  const [registered, setRegistered] = useState(false);
   const [totalReg, setTotalReg] = useState(0);
   const [eeCount, setEeCount] = useState(0);
   const [bmetCount, setBmetCount] = useState(0);
@@ -72,17 +72,19 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
   useEffect(() => {
     if (!flagship) return;
 
-    async function fetchLiveCount() {
+    const alreadyReg =
+      localStorage.getItem(`eblite_reg_${profile.id}_${flagship.id}`) === '1' ||
+      localStorage.getItem(`eblite_reg_${profile.id}`) === '1';
+    setRegistered(alreadyReg);
+
+    async function loadLiveStats() {
       const { data, count } = await supabase
-        .from('event_registrations')
-        .select('id, event_id, user_id, department', { count: 'exact' })
-        .eq('event_id', flagship!.id);
+        .from('public_profiles')
+        .select('id, department', { count: 'exact' });
 
       const rows = data ?? [];
-      const exactTotal = typeof count === 'number' ? Math.max(count, rows.length) : rows.length;
-
-      setTotalReg(exactTotal);
-      setRegistration((rows.find((r) => r.user_id === profile.id) as EventRegistration | undefined) ?? null);
+      const total = typeof count === 'number' ? Math.max(count, rows.length) : rows.length;
+      setTotalReg(total);
 
       const ee = rows.filter((r: Record<string, unknown>) => {
         const d = String(r.department ?? '').toLowerCase();
@@ -98,66 +100,25 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         setEeCount(ee);
         setBmetCount(bmet);
       } else {
-        const half = Math.ceil(exactTotal / 2);
+        const half = Math.ceil(total / 2);
         setEeCount(half);
-        setBmetCount(Math.max(0, exactTotal - half));
+        setBmetCount(Math.max(0, total - half));
       }
     }
 
-    fetchLiveCount();
-    const interval = window.setInterval(fetchLiveCount, 5000);
-
-    const channel = supabase
-      .channel(`live-reg-${flagship.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'event_registrations',
-          filter: `event_id=eq.${flagship.id}`,
-        },
-        () => {
-          fetchLiveCount();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      window.clearInterval(interval);
-      supabase.removeChannel(channel);
-    };
+    loadLiveStats();
+    const timer = window.setInterval(loadLiveStats, 5000);
+    return () => window.clearInterval(timer);
   }, [flagship, profile.id]);
 
-  async function register() {
+  function register() {
     if (!flagship || busy) return;
     setBusy(true);
     setError(null);
-
-    const userDept = String((profile as unknown as { department?: string }).department ?? 'ee');
-    const { data, error: regErr } = await supabase
-      .from('event_registrations')
-      .insert({
-        event_id: flagship.id,
-        user_id: profile.id,
-        department: userDept,
-      })
-      .select()
-      .maybeSingle();
-
+    localStorage.setItem(`eblite_reg_${profile.id}`, '1');
+    localStorage.setItem(`eblite_reg_${profile.id}_${flagship.id}`, '1');
+    setRegistered(true);
     setBusy(false);
-    if (regErr) {
-      setError(regErr.message);
-      return;
-    }
-
-    setRegistration(data);
-    setTotalReg((n) => n + 1);
-    if (userDept.toLowerCase().includes('biomed') || userDept.toLowerCase() === 'bmet') {
-      setBmetCount((n) => n + 1);
-    } else {
-      setEeCount((n) => n + 1);
-    }
   }
 
   function handleVote(optionId: string) {
@@ -279,7 +240,7 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
-            {registration ? (
+            {registered ? (
               <div className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-center text-[13px] font-bold text-emerald-300">
                 You are registered — pass below
               </div>
@@ -292,7 +253,7 @@ export function HomeTab({ profile, onOpenEvents }: HomeTabProps) {
         </div>
       </div>
 
-      {registration && (
+      {registered && (
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
