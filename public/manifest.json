@@ -1,0 +1,18 @@
+{
+  "name": "EBLITE — EE & BMET Joint Society",
+  "short_name": "EBLITE",
+  "description": "Joint Society of the Department of Electrical Engineering and Biomedical Engineering Technology, UAJK",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#09152E",
+  "background_color": "#09152E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --navy-950: #060E24;
+  --navy-900: #09152E;
+  --navy-800: #0E2144;
+  --royal-700: #1D4ED8;
+  --royal-600: #2547C9;
+  --cyan-400: #22D3EE;
+  --gold-400: #FBBF24;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #F1F5F9;
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+.font-mono-cnic {
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.08em;
+}
+
+/* Hide hosting watermarks */
+[class*='bolt'],
+[id*='bolt'],
+a[href*='bolt.new'] {
+  display: none !important;
+}
+
+/* Glass squircle / cards */
+.glass-dark {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Holographic QR pass shimmer */
+.holo-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.holo-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(34, 211, 238, 0.22) 40%,
+    rgba(251, 191, 36, 0.22) 50%,
+    rgba(255, 255, 255, 0.25) 55%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: holo-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes holo-sweep {
+  0% { transform: translateX(-100%); }
+  55% { transform: translateX(100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes wave-dash {
+  from { stroke-dashoffset: 264; }
+  to { stroke-dashoffset: 0; }
+}
+.wave-animate {
+  stroke-dasharray: 264;
+  animation: wave-dash 3s linear infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.8)); opacity: 1; }
+  50% { filter: drop-shadow(0 0 16px rgba(34, 211, 238, 1)); opacity: 0.85; }
+}
+.fusion-node {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes splash-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  55% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.splash-pop {
+  animation: splash-pop 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fade-up {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.fade-up {
+  animation: fade-up 0.5s ease both;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Aurora hero: animated light orbs + engineering grid */
+@keyframes aurora-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.8; }
+  50% { transform: translate(-24px, 18px) scale(1.15); opacity: 1; }
+}
+@keyframes aurora-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.7; }
+  50% { transform: translate(26px, -20px) scale(1.1); opacity: 1; }
+}
+.animate-aurora-1 {
+  animation: aurora-1 9s ease-in-out infinite;
+}
+.animate-aurora-2 {
+  animation: aurora-2 12s ease-in-out infinite;
+}
+.ebl-grid {
+  background-image:
+    linear-gradient(rgba(103, 232, 249, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(103, 232, 249, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+/* VIP card border glows */
+@keyframes gold-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35), 0 4px 18px rgba(251, 191, 36, 0.18); }
+  50% { box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.6), 0 4px 26px rgba(251, 191, 36, 0.35); }
+}
+@keyframes indigo-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3), 0 4px 18px rgba(79, 70, 229, 0.15); }
+  50% { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.5), 0 4px 26px rgba(34, 211, 238, 0.25); }
+}
+.gold-glow {
+  animation: gold-pulse 3s ease-in-out infinite;
+}
+.indigo-glow {
+  animation: indigo-pulse 3.4s ease-in-out infinite;
+}
