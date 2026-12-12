@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Moon, Sun, Bell, LogOut, Zap, Activity } from 'lucide-react';
+import { Moon, Sun, Bell, LogOut, Zap, Activity, User } from 'lucide-react';
 import type { Profile } from '@/lib/types';
 import { ROLE_LABELS } from '@/lib/types';
 import { roleTheme } from '@/lib/format';
@@ -9,11 +9,17 @@ export function HeaderCard({
   dark,
   onToggleDark,
   onSignOut,
+  unread,
+  onBell,
+  onProfile,
 }: {
   profile: Profile;
   dark: boolean;
   onToggleDark: () => void;
   onSignOut: () => void;
+  unread: number;
+  onBell: () => void;
+  onProfile: () => void;
 }) {
   const theme = roleTheme(profile.role);
   const isEE = profile.department === 'ee';
@@ -33,12 +39,20 @@ export function HeaderCard({
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleDark}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition active:scale-[0.98]"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition active:scale-[0.98]"
             >
               {dark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition active:scale-[0.98]">
+            <button
+              onClick={onBell}
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition active:scale-[0.98]"
+            >
               <Bell size={16} />
+              {unread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-extrabold text-white shadow-md shadow-red-500/40">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
             </button>
             <button
               onClick={onSignOut}
@@ -49,10 +63,14 @@ export function HeaderCard({
           </div>
         </div>
 
-        <div className="mt-5 flex items-center gap-3.5">
-          <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-extrabold text-white shadow-lg ${isEE ? 'bg-gradient-to-br from-electric-500 to-royal-700' : 'bg-gradient-to-br from-gold-400 to-royal-600'}`}>
-            {profile.full_name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
-          </span>
+        <button onClick={onProfile} className="mt-5 flex w-full items-center gap-3.5 text-left transition active:scale-[0.98]">
+          {profile.avatar_url ? (
+            <img src={profile.avatar_url} alt={profile.full_name} className="h-14 w-14 rounded-2xl border-2 border-white/30 object-cover shadow-lg" />
+          ) : (
+            <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-extrabold text-white shadow-lg ${isEE ? 'bg-gradient-to-br from-electric-500 to-royal-700' : 'bg-gradient-to-br from-gold-400 to-royal-600'}`}>
+              {profile.full_name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <h2 className="font-display truncate text-lg font-extrabold text-white">{profile.full_name}</h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -65,7 +83,10 @@ export function HeaderCard({
               </span>
             </div>
           </div>
-        </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
+            <User size={16} />
+          </span>
+        </button>
       </div>
     </div>
   );

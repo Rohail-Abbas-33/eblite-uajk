@@ -4,16 +4,47 @@ import type { Department } from '@/lib/types';
 export function PrimaryButton({
   children,
   className = '',
+  loading = false,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; loading?: boolean }) {
   return (
     <button
       {...props}
-      className={`font-display w-full rounded-2xl bg-gradient-to-b from-royal-600 to-royal-700 px-5 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-royal-700/30 transition active:scale-[0.98] disabled:opacity-50 ${className}`}
+      disabled={props.disabled || loading}
+      className={`font-display flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-royal-600 to-royal-700 px-5 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-royal-700/30 transition active:scale-[0.98] disabled:opacity-60 ${className}`}
     >
+      {loading && <Spinner />}
       {children}
     </button>
   );
+}
+
+export function Spinner({ light = true }: { light?: boolean }) {
+  return (
+    <span
+      className={`inline-block h-4 w-4 animate-spin rounded-full border-2 ${
+        light ? 'border-white/30 border-t-white' : 'border-royal-700/30 border-t-royal-700'
+      }`}
+    />
+  );
+}
+
+const FRIENDLY_ERRORS: [RegExp, string][] = [
+  [/invalid login credentials/i, 'Wrong email or password. Please double-check and try again.'],
+  [/email not confirmed/i, 'Please confirm your email address first, then sign in.'],
+  [/user already registered/i, 'An account with this email already exists — try signing in instead.'],
+  [/password.*at least|password should be/i, 'Your password needs at least 6 characters.'],
+  [/unable to validate email|invalid email/i, 'That email address does not look right. Please check it.'],
+  [/rate limit|too many/i, 'Too many attempts. Please wait a moment and try again.'],
+  [/failed to fetch|networkerror|fetch failed/i, 'No internet connection. Please check your network and try again.'],
+  [/signup requires a valid password/i, 'Please choose a password with at least 6 characters.'],
+];
+
+export function friendlyAuthError(message: string): string {
+  for (const [pattern, friendly] of FRIENDLY_ERRORS) {
+    if (pattern.test(message)) return friendly;
+  }
+  return message;
 }
 
 export function Field({

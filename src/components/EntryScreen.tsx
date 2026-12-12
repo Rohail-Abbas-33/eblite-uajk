@@ -5,7 +5,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { EBLITELogo } from './EBLITELogo';
 import { DualWave } from './DualWave';
-import { Field, TextField, DeptPicker, PrimaryButton, ErrorBanner } from './ui';
+import { Field, TextField, DeptPicker, PrimaryButton, ErrorBanner, friendlyAuthError } from './ui';
 import { formatCNIC, isValidCNIC } from '@/lib/format';
 import type { Department } from '@/lib/types';
 
@@ -195,24 +195,41 @@ function SignIn({ onBack, onDone, setError, error, busy, setBusy }: FormProps & 
   const [showPw, setShowPw] = useState(false);
 
   async function submit() {
+    if (busy) return;
     setError(null);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) {
-      setError(error.message);
-      return;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) {
+        setBusy(false);
+        setError(friendlyAuthError(error.message));
+        return;
+      }
+      onDone();
+    } catch {
+      setBusy(false);
+      setError('Something went wrong. Please check your connection and try again.');
     }
-    onDone();
   }
 
   return (
-    <div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <PanelHeader title="Sign In" subtitle="Use your registered email and password." onBack={onBack} />
       <div className="flex flex-col gap-3.5">
         <ErrorBanner message={error} />
         <Field label="Email">
-          <TextField type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@uajk.edu.pk" autoComplete="email" />
+          <TextField
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value.replace(/\s+/g, ''))}
+            placeholder="you@uajk.edu.pk"
+            autoComplete="email"
+          />
         </Field>
         <Field label="Password">
           <div className="relative">
@@ -230,11 +247,11 @@ function SignIn({ onBack, onDone, setError, error, busy, setBusy }: FormProps & 
             </button>
           </div>
         </Field>
-        <PrimaryButton onClick={submit} disabled={busy || !email || !password}>
+        <PrimaryButton type="submit" loading={busy} disabled={!email || !password}>
           {busy ? 'Signing in…' : 'Sign In'}
         </PrimaryButton>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -248,36 +265,46 @@ function SignUp({ onBack, onDone, setError, error }: FormProps) {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (busy) return;
     setError(null);
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
-    if (authError) {
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
+      if (authError) {
+        setBusy(false);
+        setError(friendlyAuthError(authError.message));
+        return;
+      }
+      if (!data.user) {
+        setBusy(false);
+        setError('Sign-up succeeded but no session was created. Please sign in.');
+        return;
+      }
+      const { error: rpcError } = await supabase.rpc('register_profile', {
+        p_full_name: fullName.trim(),
+        p_department: department,
+        p_roll_number: rollNumber.trim(),
+        p_session: session.trim(),
+      });
+      if (rpcError) {
+        setBusy(false);
+        setError(rpcError.message);
+        return;
+      }
+      onDone();
+    } catch {
       setBusy(false);
-      setError(authError.message);
-      return;
+      setError('Something went wrong. Please check your connection and try again.');
     }
-    if (!data.user) {
-      setBusy(false);
-      setError('Sign-up succeeded but no session was created. Please sign in.');
-      return;
-    }
-    const { error: rpcError } = await supabase.rpc('register_profile', {
-      p_full_name: fullName.trim(),
-      p_department: department,
-      p_roll_number: rollNumber.trim(),
-      p_session: session.trim(),
-    });
-    if (rpcError) {
-      setBusy(false);
-      setError(rpcError.message);
-      return;
-    }
-    setBusy(false);
-    onDone();
   }
 
   return (
-    <div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <PanelHeader title="Student Sign Up" subtitle="Every new member joins as a Regular Student." onBack={onBack} />
       <div className="flex flex-col gap-3.5">
         <ErrorBanner message={error} />
@@ -289,23 +316,29 @@ function SignUp({ onBack, onDone, setError, error }: FormProps) {
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Roll Number">
-            <TextField value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. 24-EE-021" />
+            <TextField value={rollNumber} onChange={(e) => setRollNumber(e.target.value.trim())} placeholder="e.g. 24-EE-021" />
           </Field>
           <Field label="Session">
             <TextField value={session} onChange={(e) => setSession(e.target.value)} placeholder="e.g. 2024–2028" />
           </Field>
         </div>
         <Field label="Email">
-          <TextField type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@uajk.edu.pk" autoComplete="email" />
+          <TextField
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value.replace(/\s+/g, ''))}
+            placeholder="you@uajk.edu.pk"
+            autoComplete="email"
+          />
         </Field>
         <Field label="Password">
           <TextField type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 6 characters" autoComplete="new-password" />
         </Field>
-        <PrimaryButton onClick={submit} disabled={busy || !fullName || !email || password.length < 6}>
-          {busy ? 'Creating account…' : 'Create Student Account'}
+        <PrimaryButton type="submit" loading={busy} disabled={!fullName || !email || password.length < 6}>
+          {busy ? 'Creating your account…' : 'Create Student Account'}
         </PrimaryButton>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -319,46 +352,56 @@ function PresidentClaim({ onBack, onDone, setError, error }: FormProps) {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (busy) return;
     setError(null);
     if (!isValidCNIC(cnic)) {
       setError('CNIC must be in XXXXX-XXXXXXX-X format.');
       return;
     }
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
-    if (authError && authError.message !== 'User already registered') {
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
+      if (authError && authError.message !== 'User already registered') {
+        setBusy(false);
+        setError(friendlyAuthError(authError.message));
+        return;
+      }
+      if (!authError && !data.user) {
+        setBusy(false);
+        setError('Check your email — sign-in first to finish the claim.');
+        return;
+      }
+      const { error: sessionError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (sessionError) {
+        setBusy(false);
+        setError(friendlyAuthError(sessionError.message));
+        return;
+      }
+      const { error: rpcError } = await supabase.rpc('claim_president', {
+        p_full_name: fullName.trim(),
+        p_department: department,
+        p_cnic: cnic,
+        p_code: code.trim(),
+      });
+      if (rpcError) {
+        setBusy(false);
+        setError(rpcError.message);
+        return;
+      }
+      onDone();
+    } catch {
       setBusy(false);
-      setError(authError.message);
-      return;
+      setError('Something went wrong. Please check your connection and try again.');
     }
-    if (!authError && !data.user) {
-      setBusy(false);
-      setError('Check your email — sign-in first to finish the claim.');
-      return;
-    }
-    const { error: sessionError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (sessionError) {
-      setBusy(false);
-      setError(sessionError.message);
-      return;
-    }
-    const { error: rpcError } = await supabase.rpc('claim_president', {
-      p_full_name: fullName.trim(),
-      p_department: department,
-      p_cnic: cnic,
-      p_code: code.trim(),
-    });
-    if (rpcError) {
-      setBusy(false);
-      setError(rpcError.message);
-      return;
-    }
-    setBusy(false);
-    onDone();
   }
 
   return (
-    <div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <PanelHeader title="Claim President" subtitle="Gold slot &middot; single claim, permanently locked afterwards." onBack={onBack} />
       <div className="flex flex-col gap-3.5">
         <ErrorBanner message={error} />
@@ -381,7 +424,13 @@ function PresidentClaim({ onBack, onDone, setError, error }: FormProps) {
           </div>
         </Field>
         <Field label="Email">
-          <TextField type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@uajk.edu.pk" autoComplete="email" />
+          <TextField
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value.replace(/\s+/g, ''))}
+            placeholder="you@uajk.edu.pk"
+            autoComplete="email"
+          />
         </Field>
         <Field label="Password">
           <TextField type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 6 characters" autoComplete="new-password" />
@@ -389,11 +438,11 @@ function PresidentClaim({ onBack, onDone, setError, error }: FormProps) {
         <Field label="Secret Code">
           <TextField value={code} onChange={(e) => setCode(e.target.value)} placeholder="EBLITE-PRES-2026" className="font-mono-cnic" />
         </Field>
-        <PrimaryButton onClick={submit} disabled={busy || !fullName || !cnic || !email || password.length < 6 || !code}>
+        <PrimaryButton type="submit" loading={busy} disabled={!fullName || !cnic || !email || password.length < 6 || !code}>
           {busy ? 'Verifying…' : 'Claim President Slot'}
         </PrimaryButton>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -408,47 +457,57 @@ function SupervisorClaim({ onBack, onDone, setError, error }: FormProps) {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (busy) return;
     setError(null);
     if (!isValidCNIC(cnic)) {
       setError('CNIC must be in XXXXX-XXXXXXX-X format.');
       return;
     }
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
-    if (authError && authError.message !== 'User already registered') {
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
+      if (authError && authError.message !== 'User already registered') {
+        setBusy(false);
+        setError(friendlyAuthError(authError.message));
+        return;
+      }
+      if (!authError && !data.user) {
+        setBusy(false);
+        setError('Check your email — sign-in first to finish the claim.');
+        return;
+      }
+      const { error: sessionError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (sessionError) {
+        setBusy(false);
+        setError(friendlyAuthError(sessionError.message));
+        return;
+      }
+      const { error: rpcError } = await supabase.rpc('claim_supervisor', {
+        p_full_name: fullName.trim(),
+        p_department: department,
+        p_designation: designation.trim(),
+        p_cnic: cnic,
+        p_code: code.trim(),
+      });
+      if (rpcError) {
+        setBusy(false);
+        setError(rpcError.message);
+        return;
+      }
+      onDone();
+    } catch {
       setBusy(false);
-      setError(authError.message);
-      return;
+      setError('Something went wrong. Please check your connection and try again.');
     }
-    if (!authError && !data.user) {
-      setBusy(false);
-      setError('Check your email — sign-in first to finish the claim.');
-      return;
-    }
-    const { error: sessionError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (sessionError) {
-      setBusy(false);
-      setError(sessionError.message);
-      return;
-    }
-    const { error: rpcError } = await supabase.rpc('claim_supervisor', {
-      p_full_name: fullName.trim(),
-      p_department: department,
-      p_designation: designation.trim(),
-      p_cnic: cnic,
-      p_code: code.trim(),
-    });
-    if (rpcError) {
-      setBusy(false);
-      setError(rpcError.message);
-      return;
-    }
-    setBusy(false);
-    onDone();
   }
 
   return (
-    <div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <PanelHeader title="Faculty Supervisor" subtitle="Indigo teacher claim &middot; read-only oversight dashboard." onBack={onBack} />
       <div className="flex flex-col gap-3.5">
         <ErrorBanner message={error} />
@@ -474,7 +533,13 @@ function SupervisorClaim({ onBack, onDone, setError, error }: FormProps) {
           </div>
         </Field>
         <Field label="Email">
-          <TextField type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@uajk.edu.pk" autoComplete="email" />
+          <TextField
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value.replace(/\s+/g, ''))}
+            placeholder="you@uajk.edu.pk"
+            autoComplete="email"
+          />
         </Field>
         <Field label="Password">
           <TextField type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 6 characters" autoComplete="new-password" />
@@ -482,10 +547,10 @@ function SupervisorClaim({ onBack, onDone, setError, error }: FormProps) {
         <Field label="Secret Code">
           <TextField value={code} onChange={(e) => setCode(e.target.value)} placeholder="EBLITE-SUP-2026" className="font-mono-cnic" />
         </Field>
-        <PrimaryButton onClick={submit} disabled={busy || !fullName || !designation || !cnic || !email || password.length < 6 || !code}>
+        <PrimaryButton type="submit" loading={busy} disabled={!fullName || !designation || !cnic || !email || password.length < 6 || !code}>
           {busy ? 'Verifying…' : 'Claim Supervisor Access'}
         </PrimaryButton>
       </div>
-    </div>
+    </form>
   );
 }

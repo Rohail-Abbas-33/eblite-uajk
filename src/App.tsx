@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Splash } from '@/components/Splash';
 import { EntryScreen } from '@/components/EntryScreen';
@@ -10,13 +10,34 @@ import { HomeTab } from '@/components/HomeTab';
 import { EventsTab } from '@/components/EventsTab';
 import { GalleryTab } from '@/components/GalleryTab';
 import { SocietyTab } from '@/components/SocietyTab';
+import { NotificationsDrawer, SpotlightBanner } from '@/components/Notifications';
+import { ProfileDrawer } from '@/components/ProfileDrawer';
+import { useNotifications, requestNotificationPermission, showNativeAlert, type NotificationRow } from '@/lib/notifications';
 import { ROLE_LABELS } from '@/lib/types';
 
 function Shell() {
-  const { loading, profile, signOut } = useAuth();
+  const { loading, profile, refreshProfile, signOut } = useAuth();
   const { dark, toggle } = useDarkMode();
   const [tab, setTab] = useState<Tab>('home');
   const [cnicVerified, setCnicVerified] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [spotlight, setSpotlight] = useState<NotificationRow | null>(null);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const { notifications, unread, markAllRead } = useNotifications(profile);
+
+  // Show spotlight + native alert for the newest live-event notification
+  useEffect(() => {
+    const latest = notifications.find((n) => n.kind === 'event_live');
+    if (latest && !dismissed.has(latest.id)) {
+      if (spotlight?.id !== latest.id) setSpotlight(latest);
+      showNativeAlert(latest.title, latest.body ?? 'Tap to open EBLITE.');
+    }
+  }, [notifications, dismissed, spotlight]);
+
+  useEffect(() => {
+    requestNotificationPermission();
+  }, []);
 
   if (loading) return null;
 
@@ -32,8 +53,30 @@ function Shell() {
 
   return (
     <div className={dark ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-100 pb-28 dark:bg-navy-950">
-        <HeaderCard profile={profile} dark={dark} onToggleDark={toggle} onSignOut={signOut} />
+      <div className="min-h-screen bg-slate-100 pb-28">
+        <div className="relative">
+          <HeaderCard
+            profile={profile}
+            dark={dark}
+            onToggleDark={toggle}
+            onSignOut={signOut}
+            unread={unread}
+            onBell={() => {
+              setNotifOpen(true);
+            }}
+            onProfile={() => setProfileOpen(true)}
+          />
+        </div>
+        {spotlight && (
+          <SpotlightBanner
+            title={spotlight.title}
+            body={spotlight.body ?? ''}
+            onDismiss={() => {
+              setDismissed((prev) => new Set(prev).add(spotlight.id));
+              setSpotlight(null);
+            }}
+          />
+        )}
         <main className="-mt-9">
           {tab === 'home' && <HomeTab profile={profile} />}
           {tab === 'events' && <EventsTab profile={profile} />}
@@ -41,6 +84,22 @@ function Shell() {
           {tab === 'society' && <SocietyTab profile={profile} />}
         </main>
         <BottomNav active={tab} onChange={setTab} />
+
+        <NotificationsDrawer
+          open={notifOpen}
+          onClose={() => {
+            setNotifOpen(false);
+            markAllRead();
+          }}
+          notifications={notifications}
+          onMarkRead={markAllRead}
+        />
+        <ProfileDrawer
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          profile={profile}
+          onSaved={refreshProfile}
+        />
       </div>
     </div>
   );

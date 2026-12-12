@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  Vault, TrendingUp, TrendingDown, Plus, UserCheck, MessageSquareQuote, ChevronDown, ChevronUp, Users2,
-} from 'lucide-react';
+import { Vault, TrendingUp, TrendingDown, Plus, UserCheck, MessageSquareQuote, ChevronDown, ChevronUp } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Profile, BudgetTransaction, LeaderMember, PublicProfile, SupervisorRemark } from '@/lib/types';
+import type { Profile, BudgetTransaction, PublicProfile, SupervisorRemark } from '@/lib/types';
 import { formatPKR } from '@/lib/format';
 import { Field, TextField, PrimaryButton, ErrorBanner, OkBanner } from './ui';
+import { LeadershipSection } from './LeadershipSection';
 
 export function SocietyTab({ profile }: { profile: Profile }) {
   const isStudent = profile.role === 'student';
@@ -16,7 +15,7 @@ export function SocietyTab({ profile }: { profile: Profile }) {
       <LeaderAssign profile={profile} />
       {profile.role === 'supervisor' && <RemarksComposer />}
       <RemarksList />
-      <LeadershipHierarchy />
+      <LeadershipSection profile={profile} />
     </div>
   );
 }
@@ -352,57 +351,4 @@ function RemarksList() {
   );
 }
 
-function LeadershipHierarchy() {
-  const [members, setMembers] = useState<LeaderMember[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.from('leader_members').select('*').order('sort_order').then(({ data, error }) => {
-      if (error) setError(error.message);
-      if (data) setMembers(data);
-    });
-  }, []);
-
-  const tiers: { id: LeaderMember['tier']; label: string }[] = [
-    { id: 'supervisor', label: 'Faculty Supervisor' },
-    { id: 'core_2024', label: 'Main Core-Body (2024)' },
-    { id: 'junior_2025', label: 'Junior Core (2025)' },
-    { id: 'junior_2026', label: 'Junior Core (2026)' },
-  ];
-
-  return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm">
-      <p className="font-display flex items-center gap-2 text-[14px] font-extrabold text-navy-900">
-        <Users2 size={16} className="text-royal-700" /> Leadership Hierarchy
-      </p>
-      <ErrorBanner message={error} />
-      <div className="mt-3 space-y-4">
-        {tiers.map((tier) => {
-          const rows = members.filter((m) => m.tier === tier.id);
-          if (rows.length === 0) return null;
-          return (
-            <div key={tier.id}>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{tier.label}</p>
-              <div className="space-y-2">
-                {rows.map((m) => (
-                  <div key={m.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-white text-[8px] font-bold uppercase text-slate-400">
-                      Photo Soon
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-bold text-navy-900">{m.full_name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {m.role_title}
-                        {m.department ? ` · ${m.department}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Trophy, Users, MapPin, CalendarDays, ChevronRight, Clock3 } from 'lucide-react';
+import { Trophy, Users, MapPin, CalendarDays, ChevronRight, Clock3, Crown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Profile, SocietyEvent, EventRegistration } from '@/lib/types';
 import { Countdown } from './Countdown';
@@ -82,6 +82,23 @@ export function HomeTab({ profile }: { profile: Profile }) {
           <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-slate-300">
             <MapPin size={12} /> Chella Ground, UAJK · 9:30 AM daily
           </p>
+
+          {flagship.chief_guest_name && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-gold-400/40 bg-gold-400/10 p-3">
+              {flagship.chief_guest_photo ? (
+                <img src={flagship.chief_guest_photo} alt={flagship.chief_guest_name} className="h-11 w-11 rounded-xl border-2 border-gold-400/60 object-cover" />
+              ) : (
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-gold-500 text-navy-900">
+                  <Crown size={18} />
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-gold-400">Mehman-e-Khasoosi</p>
+                <p className="truncate text-[13px] font-extrabold text-white">{flagship.chief_guest_name}</p>
+                {flagship.chief_guest_title && <p className="truncate text-[10px] text-slate-300">{flagship.chief_guest_title}</p>}
+              </div>
+            </div>
+          )}
 
           <div className="mt-4">
             <Countdown targetISO="2026-12-14T09:30:00+05:00" />

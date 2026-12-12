@@ -33,11 +33,15 @@ export interface SocietyEvent {
   title: string;
   description: string | null;
   category: string;
-  status: 'pending' | 'live' | 'completed';
+  status: 'pending' | 'upcoming' | 'live' | 'completed';
   event_date: string | null;
   event_time: string | null;
   venue: string | null;
   poster_url: string | null;
+  banner_url: string | null;
+  chief_guest_name: string | null;
+  chief_guest_title: string | null;
+  chief_guest_photo: string | null;
   is_flagship: boolean;
   whatsapp_text: string | null;
   created_by: string | null;
@@ -76,8 +80,9 @@ export interface LeaderMember {
   full_name: string;
   role_title: string;
   department: string | null;
-  tier: 'supervisor' | 'core_2024' | 'junior_2025' | 'junior_2026';
+  tier: 'supervisor' | 'core_2024' | 'junior_2025' | 'junior_2026' | 'finance' | 'secretariat' | 'production';
   sort_order: number;
+  photo_url: string | null;
   created_at: string;
 }
 
