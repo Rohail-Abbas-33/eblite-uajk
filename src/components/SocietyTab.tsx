@@ -5,6 +5,7 @@ import {
   TrendingDown,
   Plus,
   UserCheck,
+  Users,
   MessageSquareQuote,
   ChevronDown,
   ChevronUp,
@@ -27,9 +28,97 @@ export function SocietyTab({ profile }: { profile: Profile }) {
       {!isStudent && <BudgetVault profile={profile} />}
       {isStudent && <StudentVaultNotice />}
       <LeaderAssign profile={profile} />
+      <RegisteredUsersCard />
       {profile.role === 'supervisor' && <RemarksComposer />}
       <RemarksList />
       <LeadershipSection profile={profile} />
+    </div>
+  );
+}
+
+function RegisteredUsersCard() {
+  const [users, setUsers] = useState<StudentDirectoryItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase
+      .from('public_profiles')
+      .select('id, full_name, role, department, roll_number, session, avatar_url')
+      .order('full_name', { ascending: true })
+      .then(({ data, error: loadErr }) => {
+        if (loadErr) {
+          setError(loadErr.message);
+          return;
+        }
+        if (data) setUsers(data as StudentDirectoryItem[]);
+      });
+  }, []);
+
+  const filtered = users.filter((u) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (u.full_name ?? '').toLowerCase().includes(q) ||
+      (u.roll_number ?? '').toLowerCase().includes(q) ||
+      (u.department ?? '').toLowerCase().includes(q) ||
+      (u.session ?? '').toLowerCase().includes(q) ||
+      (u.role ?? '').toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between">
+        <p className="font-display flex items-center gap-2 text-[14px] font-extrabold text-navy-900">
+          <Users size={16} className="text-royal-700" /> Registered Users
+        </p>
+        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+          {users.length}
+        </span>
+      </div>
+
+      <ErrorBanner message={error} />
+
+      {users.length > 0 && (
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
+          <Search size={14} className="text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search registered users..."
+            className="w-full bg-transparent text-[12px] font-medium text-navy-900 outline-none placeholder:text-slate-400"
+          />
+        </div>
+      )}
+
+      <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+        {filtered.length === 0 ? (
+          <p className="text-[12px] text-slate-500">No registered users found.</p>
+        ) : (
+          filtered.map((u) => (
+            <div
+              key={u.id}
+              className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2"
+            >
+              <div className="min-w-0 pr-2">
+                <p className="truncate text-[13px] font-bold text-navy-900">
+                  {u.full_name || 'Member'}
+                </p>
+                <p className="truncate text-[10px] text-slate-500">
+                  {u.roll_number || 'Roll # N/A'}
+                  {u.session ? ` · ${u.session}` : ''} ·{' '}
+                  {u.department === 'ee' ? 'Electrical Eng.' : 'Biomedical Tech.'}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-lg bg-royal-700/10 px-2.5 py-1 text-[10px] font-bold uppercase text-royal-700">
+                {u.role || 'student'}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
@@ -377,7 +466,7 @@ function AddTxnForm({
 }
 
 function LeaderAssign({ profile }: { profile: Profile }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [members, setMembers] = useState<StudentDirectoryItem[]>([]);
   const [search, setSearch] = useState('');
   const [presidentCnic, setPresidentCnic] = useState('');
@@ -391,11 +480,10 @@ function LeaderAssign({ profile }: { profile: Profile }) {
   useEffect(() => {
     if (!isPresident || !open) return;
 
-    // Select only non-private student fields (no email, no phone)
     supabase
       .from('public_profiles')
       .select('id, full_name, role, department, roll_number, session, avatar_url')
-      .eq('role', 'student')
+      .neq('id', profile.id)
       .order('full_name', { ascending: true })
       .then(({ data, error: loadErr }) => {
         if (loadErr) {
@@ -404,7 +492,7 @@ function LeaderAssign({ profile }: { profile: Profile }) {
         }
         if (data) setMembers(data as StudentDirectoryItem[]);
       });
-  }, [isPresident, open]);
+  }, [isPresident, open, profile.id]);
 
   async function promote(student: StudentDirectoryItem) {
     setError(null);
@@ -439,15 +527,21 @@ function LeaderAssign({ profile }: { profile: Profile }) {
       return;
     }
 
-    // Store mandatory VP CNIC on the promoted profile
     await supabase
       .from('profiles')
       .update({ role: 'vice_president', cnic: cleanVp })
       .eq('id', student.id);
 
+    await supabase
+      .from('public_profiles')
+      .update({ role: 'vice_president' })
+      .eq('id', student.id);
+
     setBusyId(null);
     setOk(`${student.full_name} assigned as Vice President with CNIC verified.`);
-    setMembers((prev) => prev.filter((m) => m.id !== student.id));
+    setMembers((prev) =>
+      prev.map((m) => (m.id === student.id ? { ...m, role: 'vice_president' } : m))
+    );
     setSelectedId(null);
     setVpCnic('');
   }
@@ -500,14 +594,14 @@ function LeaderAssign({ profile }: { profile: Profile }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student by name, roll no, or dept..."
+                placeholder="Search user by name, roll no, or dept..."
                 className="w-full bg-transparent text-[12px] font-medium text-navy-900 outline-none placeholder:text-slate-400"
               />
             </div>
           )}
 
           {filteredMembers.length === 0 ? (
-            <p className="text-[12px] text-slate-500">No eligible students found.</p>
+            <p className="text-[12px] text-slate-500">No eligible users found.</p>
           ) : (
             filteredMembers.map((m) => {
               const isSelected = selectedId === m.id;
@@ -515,7 +609,9 @@ function LeaderAssign({ profile }: { profile: Profile }) {
                 <div key={m.id} className="rounded-xl bg-slate-50 px-3.5 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-navy-900">{m.full_name}</p>
+                      <p className="truncate text-[13px] font-bold text-navy-900">
+                        {m.full_name} · <span className="text-[10px] uppercase text-royal-700">{m.role}</span>
+                      </p>
                       <p className="truncate text-[10px] text-slate-500">
                         {m.roll_number ?? 'Roll # N/A'}
                         {m.session ? ` · ${m.session}` : ''} ·{' '}
@@ -533,7 +629,7 @@ function LeaderAssign({ profile }: { profile: Profile }) {
                         isSelected ? 'bg-slate-200 text-slate-700' : 'bg-royal-700 text-white'
                       }`}
                     >
-                      {isSelected ? 'Cancel' : 'Select'}
+                      {isSelected ? 'Cancel' : 'Make VP'}
                     </button>
                   </div>
 
@@ -609,39 +705,4 @@ function RemarksComposer() {
           placeholder="Official guidance or appreciation for the members..."
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] outline-none transition focus:border-royal-600 focus:bg-white"
         />
-        <PrimaryButton onClick={post} disabled={busy || !body.trim()}>
-          {busy ? 'Posting...' : 'Post Remark'}
-        </PrimaryButton>
-      </div>
-    </div>
-  );
-}
-
-function RemarksList() {
-  const [remarks, setRemarks] = useState<(SupervisorRemark & { author: PublicProfile | null })[]>([]);
-
-  useEffect(() => {
-    supabase
-      .from('supervisor_remarks')
-      .select('*, author:public_profiles!supervisor_remarks_author_id_fkey(*)')
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        if (data) setRemarks(data as typeof remarks);
-      });
-  }, []);
-
-  if (remarks.length === 0) return null;
-
-  return (
-    <div className="space-y-2.5">
-      {remarks.map((r) => (
-        <div key={r.id} className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-          <p className="text-[13px] leading-relaxed text-slate-700">{r.body}</p>
-          <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-indigo-500">
-            - {r.author?.full_name ?? 'Faculty Supervisor'}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
+        <PrimaryButton onClick={post} disabled={busy ||

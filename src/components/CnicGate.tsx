@@ -17,22 +17,66 @@ export function CnicGate({
 
   async function submit() {
     setError(null);
-    if (!isValidCNIC(cnic)) {
-      setError('CNIC must be in XXXXX-XXXXXXX-X format.');
+    const digitsOnly = cnic.replace(/\D/g, '');
+    if (!isValidCNIC(cnic) && digitsOnly.length !== 13) {
+      setError('CNIC must be in XXXXX-XXXXXXX-X format (13 digits).');
       return;
     }
+
     setBusy(true);
+    const normalizedRole = roleName.toLowerCase();
+    const isVicePresident =
+      normalizedRole.includes('vice president') || normalizedRole.includes('vice_president');
+
+    // 1. Try verifying existing CNIC first
     const { data, error: rpcError } = await supabase.rpc('verify_cnic', { p_cnic: cnic });
+
+    if (!rpcError && data) {
+      setBusy(false);
+      onSuccess();
+      return;
+    }
+
+    // 2. If assigned as Vice President and no prior CNIC matches, save & verify VP CNIC
+    if (isVicePresident) {
+      const { error: vpErr } = await supabase.rpc('submit_vp_cnic', { p_cnic: digitsOnly });
+      if (vpErr) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData.user) {
+          const { error: updErr } = await supabase
+            .from('profiles')
+            .update({ cnic: digitsOnly, role: 'vice_president' })
+            .eq('id', authData.user.id);
+
+          await supabase
+            .from('public_profiles')
+            .update({ role: 'vice_president' })
+            .eq('id', authData.user.id);
+
+          setBusy(false);
+          if (updErr) {
+            setError(updErr.message || vpErr.message);
+            return;
+          }
+          onSuccess();
+          return;
+        }
+        setBusy(false);
+        setError(vpErr.message);
+        return;
+      }
+
+      setBusy(false);
+      onSuccess();
+      return;
+    }
+
     setBusy(false);
     if (rpcError) {
       setError(rpcError.message);
       return;
     }
-    if (!data) {
-      setError('CNIC does not match our records. Verification failed.');
-      return;
-    }
-    onSuccess();
+    setError('CNIC does not match our records. Verification failed.');
   }
 
   return (
@@ -46,12 +90,12 @@ export function CnicGate({
             {roleName} Verification
           </h2>
           <p className="mt-1 text-[12px] text-slate-500">
-            Confirm your registered CNIC to unlock your dashboard.
+            Enter and confirm your 13-digit CNIC to unlock your dashboard.
           </p>
         </div>
         <div className="flex flex-col gap-3.5">
           <ErrorBanner message={error} />
-          <Field label="Registered CNIC" mono>
+          <Field label="CNIC Number" mono>
             <div className="relative">
               <IdCard size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <TextField
