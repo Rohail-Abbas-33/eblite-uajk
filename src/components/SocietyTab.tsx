@@ -25,13 +25,13 @@ export function SocietyTab({ profile }: { profile: Profile }) {
   const isStudent = profile.role === 'student';
   return (
     <div className="space-y-4 px-4 pb-4">
-      {!isStudent && <BudgetVault profile={profile} />}
-      {isStudent && <StudentVaultNotice />}
-      <LeaderAssign profile={profile} />
-      <RegisteredUsersCard />
-      {profile.role === 'supervisor' && <RemarksComposer />}
-      <RemarksList />
-      <LeadershipSection profile={profile} />
+      {!isStudent && <BudgetVault profile="{profile}"/>}
+      {isStudent && <StudentVaultNotice/>}
+      <LeaderAssign profile="{profile}"/>
+      <RegisteredUsersCard/>
+      {profile.role === 'supervisor' && <RemarksComposer/>}
+      <RemarksList/>
+      <LeadershipSection profile="{profile}"/>
     </div>
   );
 }
@@ -71,18 +71,18 @@ function RegisteredUsersCard() {
     <div className="rounded-2xl bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between">
         <p className="font-display flex items-center gap-2 text-[14px] font-extrabold text-navy-900">
-          <Users size={16} className="text-royal-700" /> Registered Users
+          <Users className="text-royal-700" size="{16}"/> Registered Users
         </p>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
           {users.length}
         </span>
       </div>
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message="{error}"/>
 
       {users.length > 0 && (
         <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
-          <Search size={14} className="text-slate-400" />
+          <Search className="text-slate-400" size="{14}"/>
           <input
             type="text"
             value={search}
@@ -127,7 +127,7 @@ function StudentVaultNotice() {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-royal-700/10 text-royal-700">
-        <Vault size={18} />
+        <Vault size="{18}"/>
       </span>
       <div>
         <p className="font-display text-[14px] font-extrabold text-navy-900">Budget Vault</p>
@@ -210,7 +210,7 @@ function BudgetVault({ profile }: { profile: Profile }) {
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-900 via-navy-800 to-royal-700 p-5 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300">
-            <Vault size={14} /> Budget Vault
+            <Vault size="{14}"/> Budget Vault
           </span>
           <div className="flex items-center gap-1.5">
             {txns.length > 0 && (
@@ -220,7 +220,7 @@ function BudgetVault({ profile }: { profile: Profile }) {
                 title="Download Statement CSV"
                 className="flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-white/20 active:scale-[0.98]"
               >
-                <Download size={12} /> CSV
+                <Download size="{12}"/> CSV
               </button>
             )}
             {isLeader && (
@@ -229,7 +229,7 @@ function BudgetVault({ profile }: { profile: Profile }) {
                 onClick={() => setShowAdd(!showAdd)}
                 className="flex items-center gap-1 rounded-xl bg-electric-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition active:scale-[0.98]"
               >
-                <Plus size={13} /> {showAdd ? 'Close' : 'Add'}
+                <Plus size="{13}"/> {showAdd ? 'Close' : 'Add'}
               </button>
             )}
           </div>
@@ -253,7 +253,7 @@ function BudgetVault({ profile }: { profile: Profile }) {
           <div className="mt-4">
             <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
               <span className="flex items-center gap-1">
-                <PieChart size={11} /> Cashflow Split
+                <PieChart size="{11}"/> Cashflow Split
               </span>
               <span>
                 {incomeRatio}% In · {expenseRatio}% Out
@@ -269,13 +269,13 @@ function BudgetVault({ profile }: { profile: Profile }) {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl bg-emerald-400/10 p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              <TrendingUp size={12} /> Total Income
+              <TrendingUp size="{12}"/> Total Income
             </p>
             <p className="font-mono-cnic mt-1 text-[15px] font-bold text-white">{formatPKR(income)}</p>
           </div>
           <div className="rounded-2xl bg-red-400/10 p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-red-300">
-              <TrendingDown size={12} /> Total Expense
+              <TrendingDown size="{12}"/> Total Expense
             </p>
             <p className="font-mono-cnic mt-1 text-[15px] font-bold text-white">{formatPKR(expense)}</p>
           </div>
@@ -289,15 +289,15 @@ function BudgetVault({ profile }: { profile: Profile }) {
       </div>
 
       {showAdd && isLeader && (
-        <AddTxnForm onDone={() => setShowAdd(false)} setError={setError} setTxns={setTxns} />
+        <AddTxnForm onDone="{()"> setShowAdd(false)} setError={setError} setTxns={setTxns} />
       )}
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message="{error}"/>
 
       {txns.length > 0 && (
         <div className="space-y-2 rounded-2xl bg-white p-3 shadow-sm">
           <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
-            <Search size={14} className="text-slate-400" />
+            <Search className="text-slate-400" size="{14}"/>
             <input
               type="text"
               value={search}
@@ -425,20 +425,17 @@ function AddTxnForm({
       </div>
       <div className="flex flex-col gap-3">
         <Field label="Title">
-          <TextField value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Registration fees collected" />
+          <TextField onChange="{(e)" value="{title}"> setTitle(e.target.value)} placeholder="e.g. Registration fees collected" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount (PKR)" mono>
-            <TextField
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+            <TextField onChange="{(e)" type="number" value="{amount}"> setAmount(e.target.value)}
               placeholder="5000"
               className="font-mono-cnic"
             />
           </Field>
           <Field label="Category">
-            <TextField value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Select or type" />
+            <TextField onChange="{(e)" value="{category}"> setCategory(e.target.value)} placeholder="Select or type" />
           </Field>
         </div>
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
@@ -564,24 +561,22 @@ function LeaderAssign({ profile }: { profile: Profile }) {
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between">
         <span className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric-400/15 text-electric-500">
-            <UserCheck size={17} />
+            <UserCheck size="{17}"/>
           </span>
           <span className="font-display text-[14px] font-extrabold text-navy-900">
             Assign Vice President ({members.length})
           </span>
         </span>
-        {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+        {open ? <ChevronUp className="text-slate-400" size="{16}"/> : <ChevronDown className="text-slate-400" size="{16}"/>}
       </button>
 
       {open && (
         <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-          <ErrorBanner message={error} />
-          <OkBanner message={ok} />
+          <ErrorBanner message="{error}"/>
+          <OkBanner message="{ok}"/>
 
           <Field label="1. Confirm your President CNIC" mono>
-            <TextField
-              value={presidentCnic}
-              onChange={(e) => setPresidentCnic(e.target.value)}
+            <TextField onChange="{(e)" value="{presidentCnic}"> setPresidentCnic(e.target.value)}
               placeholder="XXXXX-XXXXXXX-X"
               className="font-mono-cnic"
             />
@@ -589,7 +584,7 @@ function LeaderAssign({ profile }: { profile: Profile }) {
 
           {members.length > 0 && (
             <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
-              <Search size={14} className="text-slate-400" />
+              <Search className="text-slate-400" size="{14}"/>
               <input
                 type="text"
                 value={search}
@@ -635,10 +630,8 @@ function LeaderAssign({ profile }: { profile: Profile }) {
 
                   {isSelected && (
                     <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3">
-                      <Field label={`2. Enter ${m.full_name}'s 13-digit CNIC (Required)`} mono>
-                        <TextField
-                          value={vpCnic}
-                          onChange={(e) => setVpCnic(e.target.value)}
+                      <Field ${m.full_name}'s (Required)`} 13-digit CNIC Enter label="{`2." mono>
+                        <TextField onChange="{(e)" value="{vpCnic}"> setVpCnic(e.target.value)}
                           placeholder="XXXXX-XXXXXXX-X"
                           className="font-mono-cnic bg-white"
                         />
@@ -693,11 +686,11 @@ function RemarksComposer() {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm">
       <p className="font-display flex items-center gap-2 text-[14px] font-extrabold text-navy-900">
-        <MessageSquareQuote size={16} className="text-indigo-500" /> Post Supervisor Remark
+        <MessageSquareQuote className="text-indigo-500" size="{16}"/> Post Supervisor Remark
       </p>
       <div className="mt-3 space-y-3">
-        <ErrorBanner message={error} />
-        <OkBanner message={ok} />
+        <ErrorBanner message="{error}"/>
+        <OkBanner message="{ok}"/>
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -705,4 +698,39 @@ function RemarksComposer() {
           placeholder="Official guidance or appreciation for the members..."
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] outline-none transition focus:border-royal-600 focus:bg-white"
         />
-        <PrimaryButton onClick={post} disabled={busy ||
+        <PrimaryButton !body.trim()} disabled="{busy" onClick="{post}" ||>
+          {busy ? 'Posting...' : 'Post Remark'}
+        </PrimaryButton>
+      </div>
+    </div>
+  );
+}
+
+function RemarksList() {
+  const [remarks, setRemarks] = useState<(SupervisorRemark & { author: PublicProfile | null })[]>([]);
+
+  useEffect(() => {
+    supabase
+      .from('supervisor_remarks')
+      .select('*, author:public_profiles!supervisor_remarks_author_id_fkey(*)')
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        if (data) setRemarks(data as typeof remarks);
+      });
+  }, []);
+
+  if (remarks.length === 0) return null;
+
+  return (
+    <div className="space-y-2.5">
+      {remarks.map((r) => (
+        <div key={r.id} className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+          <p className="text-[13px] leading-relaxed text-slate-700">{r.body}</p>
+          <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-indigo-500">
+            - {r.author?.full_name ?? 'Faculty Supervisor'}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
