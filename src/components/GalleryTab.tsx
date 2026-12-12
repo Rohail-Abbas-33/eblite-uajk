@@ -128,7 +128,6 @@ export function GalleryTab({ profile }: { profile: Profile }) {
     a.click();
   }
 
-  // Group album tags from captions (first word/tag or month)
   const albumTags = useMemo(() => {
     const tags = new Set<string>();
     photos.forEach((p) => {
@@ -163,7 +162,6 @@ export function GalleryTab({ profile }: { profile: Profile }) {
     <div className="space-y-3.5 px-4 pb-4">
       <ErrorBanner message={error} />
 
-      {/* Leader Upload Card with Optional Custom Title & Multi-Select */}
       {isLeader && (
         <div className="space-y-2.5 rounded-2xl bg-white p-3.5 shadow-sm">
           <input
@@ -187,7 +185,6 @@ export function GalleryTab({ profile }: { profile: Profile }) {
         </div>
       )}
 
-      {/* Instagram-style Memory Highlights Strip */}
       {photos.length > 0 && (
         <div className="no-scrollbar flex gap-3 overflow-x-auto rounded-2xl bg-white p-3 shadow-sm">
           <button
@@ -239,7 +236,6 @@ export function GalleryTab({ profile }: { profile: Profile }) {
         </div>
       )}
 
-      {/* Search & Album Filter Pills */}
       {photos.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm">
@@ -288,7 +284,6 @@ export function GalleryTab({ profile }: { profile: Profile }) {
         </div>
       )}
 
-      {/* Photo Grid */}
       {filteredPhotos.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl bg-white py-14 text-center shadow-sm">
           <ImageOff size={30} className="text-slate-300" />
@@ -321,4 +316,133 @@ export function GalleryTab({ profile }: { profile: Profile }) {
                       className="h-40 w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <div className="h-40 w-full animate-pulse bg-slate-1
+                    <div className="h-40 w-full animate-pulse bg-slate-100" />
+                  )}
+                  <span className="absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
+                    Tap to view
+                  </span>
+                </div>
+
+                <div className="p-2.5">
+                  <p className="truncate text-[11px] font-bold text-navy-900">{p.caption ?? 'Event photo'}</p>
+                  <div className="mt-2 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => toggleLike(p.id)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition active:scale-90 ${
+                        isLiked ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <Heart size={12} className={isLiked ? 'fill-rose-500 text-rose-500' : ''} />
+                      <span>{count}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => download(p)}
+                      title="Download photo"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-royal-700/10 text-royal-700 transition active:scale-[0.95]"
+                    >
+                      <Download size={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {activeLightboxPhoto && lightboxIndex !== null && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-between bg-black/95 p-4 text-white backdrop-blur-md">
+          <div className="flex items-center justify-between">
+            <div className="min-w-0 pr-3">
+              <p className="truncate text-[14px] font-bold">{activeLightboxPhoto.caption ?? 'Event Memory'}</p>
+              <p className="text-[11px] text-slate-400">
+                {lightboxIndex + 1} of {filteredPhotos.length}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {isLeader && (
+                <button
+                  type="button"
+                  onClick={() => deletePhoto(activeLightboxPhoto)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-red-500/20 text-red-300 hover:bg-red-500/30"
+                  title="Delete photo"
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative my-auto flex items-center justify-center">
+            {filteredPhotos.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex((lightboxIndex - 1 + filteredPhotos.length) % filteredPhotos.length)
+                }
+                className="absolute left-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm"
+              >
+                <ChevronLeft size={22} />
+              </button>
+            )}
+
+            {activeLightboxPhoto.url && (
+              <img
+                src={activeLightboxPhoto.url}
+                alt={activeLightboxPhoto.caption ?? 'Memory'}
+                className="max-h-[72vh] w-auto rounded-2xl object-contain shadow-2xl"
+              />
+            )}
+
+            {filteredPhotos.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setLightboxIndex((lightboxIndex + 1) % filteredPhotos.length)}
+                className="absolute right-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm"
+              >
+                <ChevronRight size={22} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => toggleLike(activeLightboxPhoto.id)}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-2xl py-3 text-[13px] font-bold transition ${
+                likedIds[activeLightboxPhoto.id]
+                  ? 'bg-rose-500 text-white'
+                  : 'bg-white/10 text-white hover:bg-white/20'
+              }`}
+            >
+              <Heart
+                size={16}
+                className={likedIds[activeLightboxPhoto.id] ? 'fill-white text-white' : ''}
+              />
+              {likedIds[activeLightboxPhoto.id] ? 'Liked' : 'Like'} ·{' '}
+              {likeCounts[activeLightboxPhoto.id] ?? 7}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => download(activeLightboxPhoto)}
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-royal-600 py-3 text-[13px] font-bold text-white hover:bg-royal-500"
+            >
+              <Download size={16} /> Save Photo
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
